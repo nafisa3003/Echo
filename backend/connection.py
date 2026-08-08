@@ -2,7 +2,7 @@ import threading
 import json
 
 # Active connections
-clients = {}  # conn -> {"username": ..., "addr": ...}
+clients = {}  # conn -> {"username": ..., "role": ..., "addr": ...}
 # Thread safety
 clients_lock = threading.Lock()
 
@@ -21,3 +21,17 @@ def broadcast(payload, exclude_conn=None):
             send_json(conn, payload)
         except OSError:
             pass
+
+def get_conn_by_username(username):
+    with clients_lock:
+        for conn, info in clients.items():
+            if info.get("username") == username:
+                return conn
+    return None
+
+def get_online_usernames():
+    with clients_lock:
+        return [info.get("username") for info in clients.values() if info.get("username")]
+    
+def broadcast_online_users():
+    broadcast({"type": "online_users", "users": get_online_usernames()})

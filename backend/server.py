@@ -6,9 +6,20 @@ multi-client, thread-per-client TCP server speaking a newline-delimited JSON pro
 import json
 import socket
 import threading
-from database import init_db
+from datetime import datetime, timezone
+
+import database
 from handlers.auth_handler import handle_login, handle_register
-from connection import clients, clients_lock, send_json, broadcast, log
+from connection import (
+    clients,
+    clients_lock,
+    send_json,
+    broadcast,
+    broadcast_online_users,
+    get_conn_by_username,
+    get_online_usernames,
+    log,
+)
 HOST = "127.0.0.1"
 PORT = 5050
 
@@ -40,16 +51,63 @@ def handle_message(conn, addr, msg: dict) -> None:
     sender = _require_auth(conn)
     if not sender:
         return
-    content = msg.get("content", "")
-    log(f"[MESSAGE] {sender}: {content}")
-    broadcast({"type": "message", "sender": sender, "content": content}, exclude_conn=conn)
 
+    receiver = (msg.get("receiver") or "").strip()
+    content = msg.get("content", "")
+
+    if not receiver:
+        send_json(conn, {"type": "error", "action": "message", "content": "receiver is required"})
+        return
+    if not content:
+        send_json(conn, {"type": "error", "action": "message", "content": "message content cannot be empty"})
+        return
+    if receiver == sender:
+        send_json(conn, {"type": "error", "action": "message", "content": "you cannot send a message to yourself"})
+        return
+    if not database.user_exists(receiver):
+        send_json(conn, {"type": "error", "action": "message", "content": f"user '{receiver}' does not exist"})
+        return
+
+    timestamp = datetime.now(timezone.utc).isoformat()
+    database.save_message(sender, receiver, content, timestamp)
+    log(f"[MESSAGE] {sender} -> {receiver}: {content}")
+
+    payload = {
+        "type": "message",
+        "sender": sender,
+        "receiver": receiver,
+        "content": content,
+        "timestamp": timestamp,
+    }
+
+    receiver_conn = get_conn_by_username(receiver)
+    if receiver_conn:
+        send_json(receiver_conn, payload)
+    else:
+        log(f"[OFFLINE] {receiver} is offline — message saved for later delivery")
+
+    send_json(conn, payload)  # echo to sender with server timestamp
+    
 def handle_typing(conn, addr, msg: dict) -> None:
     sender = _require_auth(conn)
     if not sender:
         return
-    broadcast({"type": "typing", "sender": sender}, exclude_conn=conn)
 
+    receiver = (msg.get("receiver") or "").strip()
+    if not receiver:
+        return
+
+    receiver_conn = get_conn_by_username(receiver)
+    if receiver_conn:
+        send_json(receiver_conn, {"type": "typing", "sender": sender})
+
+def handle_online_users(conn, addr, msg: dict) -> None:
+    """On-demand snapshot of who's online (also pushed automatically on join/leave)."""
+    sender = _require_auth(conn)
+    if not sender:
+        return
+    send_json(conn, {"type": "online_users", "users": get_online_usernames()})
+    
 MESSAGE_HANDLERS = {
     #auth
     "register": handle_register,
@@ -58,6 +116,7 @@ MESSAGE_HANDLERS = {
     #chat
     "message": handle_message,
     "typing": handle_typing,
+    "online_users": handle_online_users,
 }
 
 #Per-client thread
@@ -80,6 +139,7 @@ def handle_client(conn, addr) -> None:
                     handler(conn, addr, msg)
                 else:
                     log(f"[WARN] Unknown message type: {msg.get('type')!r}")
+                    send_json(conn, {"type": "error", "content": f"unknown message type: {msg.get('type')!r}"})
     except (ConnectionResetError, ConnectionAbortedError):
         pass
     finally:
@@ -94,6 +154,7 @@ def disconnect_client(conn, addr) -> None:
     if username:
         log(f"[LEAVE] {username} ({addr[0]}:{addr[1]})")
         broadcast({"type": "system", "content": f"{username} left the chat"})
+        broadcast_online_users()
     else:
         log(f"[DISCONNECT] {addr[0]}:{addr[1]} (never sent hello)")
 
@@ -101,7 +162,7 @@ def disconnect_client(conn, addr) -> None:
 #Server loop
 
 def start_server() -> None:
-    init_db() # Initialize the database before starting the server
+    database.init_db() # Initialize the database before starting the server
     log("[DB] Schema ready")
 
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

@@ -1,6 +1,6 @@
 import database
 import security
-from connection import clients, clients_lock, send_json, broadcast, log
+from connection import clients, clients_lock, send_json, broadcast, log, broadcast_online_users
 
 MIN_PASSWORD_LENGTH = 4
 
@@ -58,3 +58,4 @@ def _authenticate_connection(conn, addr, username: str, role: str) -> None:
         clients[conn]["role"] = role
     send_json(conn, {"type": "auth_success", "username": username, "role": role})
     broadcast({"type": "system", "content": f"{username} joined the chat"}, exclude_conn=conn)
+    broadcast_online_users()

@@ -4,7 +4,6 @@
 import socket
 import json
 import threading
-import sys
 
 HOST = "127.0.0.1"
 PORT = 5050
@@ -41,19 +40,26 @@ def handle_server_message(msg: dict):
     msg_type = msg.get("type")
 
     if msg_type == "auth_success":
-        print(f"\nLogged in as {msg.get('username')} ({msg.get('role')})")
+        print(f"\nLogged in as {msg.get('username')} ({msg.get('role')})\n> ", end="", flush=True)
 
     elif msg_type == "message":
-        print(f"\n{msg.get('sender')}: {msg.get('content')}")
+        print(f"\n[{msg.get('sender')} -> {msg.get('receiver')}] {msg.get('content')}\n> ", end="", flush=True)
+
+    elif msg_type == "typing":
+        print(f"\n* {msg.get('sender')} is typing... *\n> ", end="", flush=True)
+
+    elif msg_type == "online_users":
+        users = msg.get("users", [])
+        print(f"\n[online]: {', '.join(users) if users else '(nobody else)'}\n> ", end="", flush=True)
 
     elif msg_type == "system":
-        print(f"\n{msg.get('content')}")
+        print(f"\n{msg.get('content')} *\n> ", end="", flush=True)
 
     elif msg_type == "error":
-        print(f"\n{msg.get('action')}: {msg.get('content')}")
+        print(f"\n{msg.get('action')}: {msg.get('content')}\n> ", end="", flush=True)
 
     else:
-        print("\n[Server]:", msg)
+        print("\n[Server]:", msg, "\n> ", end="", flush=True)
 
 def main():
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -82,7 +88,8 @@ def main():
     threading.Thread(target=receive_loop, args=(sock,), daemon=True).start()
 
     print("\nType messages. Use:")
-    print("  /msg USER MESSAGE  → private message (future)")
+    print("  /msg USER MESSAGE  → send a private message to USER")
+    print(" /who                → list online users")
     print("  /quit              → exit\n")
 
     #Message loop
@@ -97,11 +104,22 @@ def main():
                 print("Exiting...")
                 break
 
-            #Basic broadcast message
-            send_json(sock, {
-                "type": "message",
-                "content": text
-            })
+            if text == "/who":
+                send_json(sock, {"type": "online_users"})
+                continue
+
+
+            if text.startswith("/msg "):
+                try:
+                    _, rest = text.split(" ", 1)
+                    receiver, content = rest.split(" ", 1)
+                except ValueError:
+                    print("Usage: /msg USERNAME message text")
+                    continue
+                send_json(sock, {"type": "message", "receiver": receiver, "content": content})
+                continue
+
+            print("Unrecognized input. Use /msg USER text, /who, or /quit.")
 
     except KeyboardInterrupt:
         print("\nExiting...")
