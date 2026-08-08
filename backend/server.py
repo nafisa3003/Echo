@@ -7,31 +7,10 @@ import json
 import socket
 import threading
 from database import init_db
-
+from handlers.auth_handler import handle_login, handle_register
+from connection import clients, clients_lock, send_json, broadcast, log
 HOST = "127.0.0.1"
 PORT = 5050
-
-# clients = { conn: {"username": str | None, "addr": (ip, port)} }
-clients = {}
-clients_lock = threading.Lock()
-
-
-#Utility functions
-
-def send_json(conn, data: dict) -> None:
-    try:
-        payload = (json.dumps(data) + "\n").encode("utf-8")
-        conn.sendall(payload)
-    except OSError:
-        pass
-
-
-def broadcast(data: dict, exclude_conn=None) -> None:
-    with clients_lock:
-        targets = [c for c in clients if c is not exclude_conn]
-    for conn in targets:
-        send_json(conn, data)
-
 
 def read_json_lines(buffer: str):
     """Splits a raw recv() buffer into complete JSON messages + leftover partial packet."""
@@ -46,10 +25,6 @@ def read_json_lines(buffer: str):
         except json.JSONDecodeError:
             log(f"[WARN] Dropped malformed JSON: {line!r}")
     return messages, remainder
-
-
-def log(message: str) -> None:
-    print(message)
 
 
 #Message-type handlers
@@ -78,13 +53,18 @@ def handle_typing(conn, addr, msg: dict) -> None:
         sender = clients.get(conn, {}).get("username") or "unknown"
     broadcast({"type": "typing", "sender": sender}, exclude_conn=conn)
 
-
 MESSAGE_HANDLERS = {
-    "hello": handle_hello,
+    #auth
+    "register": handle_register,
+    "login": handle_login, 
+
+    #chat
     "message": handle_message,
     "typing": handle_typing,
-}
 
+    #legacy
+    "hello": handle_hello,
+}
 
 #Per-client thread
 
