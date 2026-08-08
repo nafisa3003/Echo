@@ -29,28 +29,25 @@ def read_json_lines(buffer: str):
 
 #Message-type handlers
 
-def handle_hello(conn, addr, msg: dict) -> None:
-    username = (msg.get("username") or "").strip()
-    if not username:
-        send_json(conn, {"type": "error", "content": "username required"})
-        return
+def _require_auth(conn) -> str | None:
     with clients_lock:
-        clients[conn]["username"] = username
-    log(f"[JOIN] {username} ({addr[0]}:{addr[1]})")
-    broadcast({"type": "system", "content": f"{username} joined the chat"}, exclude_conn=conn)
-
+        username = clients.get(conn, {}).get("username")
+    if not username:
+        send_json(conn, {"type": "error", "content": "you must log in before doing that"})
+    return username
 
 def handle_message(conn, addr, msg: dict) -> None:
-    with clients_lock:
-        sender = clients.get(conn, {}).get("username") or "unknown"
+    sender = _require_auth(conn)
+    if not sender:
+        return
     content = msg.get("content", "")
     log(f"[MESSAGE] {sender}: {content}")
     broadcast({"type": "message", "sender": sender, "content": content}, exclude_conn=conn)
 
-
 def handle_typing(conn, addr, msg: dict) -> None:
-    with clients_lock:
-        sender = clients.get(conn, {}).get("username") or "unknown"
+    sender = _require_auth(conn)
+    if not sender:
+        return
     broadcast({"type": "typing", "sender": sender}, exclude_conn=conn)
 
 MESSAGE_HANDLERS = {
@@ -61,16 +58,13 @@ MESSAGE_HANDLERS = {
     #chat
     "message": handle_message,
     "typing": handle_typing,
-
-    #legacy
-    "hello": handle_hello,
 }
 
 #Per-client thread
 
 def handle_client(conn, addr) -> None:
     with clients_lock:
-        clients[conn] = {"username": None, "addr": addr}
+        clients[conn] = {"username": None, "role": None, "addr": addr}
     log(f"[CONNECT] {addr[0]}:{addr[1]}")
     buffer = ""
     try:
@@ -108,6 +102,8 @@ def disconnect_client(conn, addr) -> None:
 
 def start_server() -> None:
     init_db() # Initialize the database before starting the server
+    log("[DB] Schema ready")
+
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server_socket.bind((HOST, PORT))

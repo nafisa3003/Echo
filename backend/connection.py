@@ -6,6 +6,9 @@ clients = {}  # conn -> {"username": ..., "addr": ...}
 # Thread safety
 clients_lock = threading.Lock()
 
+def log(msg):
+    print(msg)
+
 def send_json(conn, payload):
     message = json.dumps(payload) + "\n"
     conn.sendall(message.encode("utf-8"))
@@ -16,8 +19,5 @@ def broadcast(payload, exclude_conn=None):
     for conn in targets:
         try:
             send_json(conn, payload)
-        except:
+        except OSError:
             pass
-
-def log(msg):
-    print(msg)
