@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+database/chat.db
+.DS_Store
+*.log
