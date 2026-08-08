@@ -6,6 +6,7 @@ multi-client, thread-per-client TCP server speaking a newline-delimited JSON pro
 import json
 import socket
 import threading
+from database import init_db
 
 HOST = "127.0.0.1"
 PORT = 5050
@@ -126,6 +127,7 @@ def disconnect_client(conn, addr) -> None:
 #Server loop
 
 def start_server() -> None:
+    init_db() # Initialize the database before starting the server
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server_socket.bind((HOST, PORT))

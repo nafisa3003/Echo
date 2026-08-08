@@ -1,0 +1,110 @@
+#SQLite data access layer.
+
+import os
+import sqlite3
+import threading
+
+DB_PATH = os.path.join(os.path.dirname(__file__), "..", "database", "chat.db")
+
+_connection = None
+_db_lock = threading.Lock()
+
+
+def get_connection() -> sqlite3.Connection:
+    global _connection
+    if _connection is None:
+        os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+        _connection = sqlite3.connect(DB_PATH, check_same_thread=False)
+        _connection.row_factory = sqlite3.Row
+        _connection.execute("PRAGMA foreign_keys = ON")
+    return _connection
+
+
+def init_db() -> None:
+    conn = get_connection()
+    with _db_lock:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS users (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                username      TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                profile_pic   TEXT,
+                role          TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
+                is_banned     INTEGER NOT NULL DEFAULT 0 CHECK (is_banned IN (0, 1))
+            );
+            CREATE TABLE IF NOT EXISTS messages (
+                id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                sender    TEXT NOT NULL,
+                receiver  TEXT NOT NULL,
+                content   TEXT NOT NULL,
+                timestamp TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_messages_participants ON messages (sender, receiver);
+        """)
+        conn.commit()
+
+
+#Users
+
+def create_user(username, password_hash, profile_pic=None, role="user") -> bool:
+    """Returns False if username is already taken."""
+    conn = get_connection()
+    try:
+        with _db_lock:
+            conn.execute(
+                "INSERT INTO users (username, password_hash, profile_pic, role) VALUES (?, ?, ?, ?)",
+                (username, password_hash, profile_pic, role),
+            )
+            conn.commit()
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+
+def get_user_by_username(username: str) -> dict | None:
+    conn = get_connection()
+    with _db_lock:
+        row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    return dict(row) if row else None
+
+
+def user_exists(username: str) -> bool:
+    return get_user_by_username(username) is not None
+
+
+def set_user_banned(username: str, is_banned: bool) -> bool:
+    conn = get_connection()
+    with _db_lock:
+        cur = conn.execute("UPDATE users SET is_banned = ? WHERE username = ?", (1 if is_banned else 0, username))
+        conn.commit()
+    return cur.rowcount > 0
+
+
+def is_user_banned(username: str) -> bool:
+    user = get_user_by_username(username)
+    return bool(user and user["is_banned"])
+
+
+#Messages
+
+def save_message(sender, receiver, content, timestamp) -> int:
+    conn = get_connection()
+    with _db_lock:
+        cur = conn.execute(
+            "INSERT INTO messages (sender, receiver, content, timestamp) VALUES (?, ?, ?, ?)",
+            (sender, receiver, content, timestamp),
+        )
+        conn.commit()
+    return cur.lastrowid
+
+
+def get_chat_history(user_a: str, user_b: str, limit: int = 100) -> list[dict]:
+    conn = get_connection()
+    with _db_lock:
+        rows = conn.execute(
+            """SELECT * FROM messages
+               WHERE (sender = ? AND receiver = ?) OR (sender = ? AND receiver = ?)
+               ORDER BY timestamp ASC LIMIT ?""",
+            (user_a, user_b, user_b, user_a, limit),
+        ).fetchall()
+    return [dict(row) for row in rows]
