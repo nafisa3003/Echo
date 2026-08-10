@@ -73,29 +73,29 @@
       </div>
 
       <!-- Login form -->
-      <form id="login-form" class="auth-panel-enter space-y-4" onsubmit="return false;">
+      <form id="login-form" class="auth-panel-enter space-y-4">
         <div>
           <label class="text-xs font-semibold text-[var(--text-muted)] ml-1">Username</label>
           <input
-            type="text" placeholder="your username" required
+            id="login-username" type="text" placeholder="your username" required
             class="w-full mt-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:glow-pink-sm"
           />
         </div>
         <div>
           <label class="text-xs font-semibold text-[var(--text-muted)] ml-1">Password</label>
           <input
-            type="password" placeholder="••••••••" required
+            id="login-password" type="password" placeholder="••••••••" required
             class="w-full mt-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:glow-pink-sm"
           />
         </div>
         <button
-          type="submit"
-          class="w-full rounded-full py-3 font-chirp font-semibold text-white bg-[var(--primary)] hover:glow-pink transition-all"
+          id="login-submit" type="submit"
+          class="w-full rounded-full py-3 font-chirp font-semibold text-white bg-[var(--primary)] hover:glow-pink transition-all disabled:opacity-60"
         >Log in</button>
       </form>
 
       <!-- Register form (hidden by default) -->
-      <form id="register-form" class="hidden space-y-4" onsubmit="return false;">
+      <form id="register-form" class="hidden space-y-4">
 
         <!-- Optional profile picture -->
         <div class="flex flex-col items-center gap-2 mb-1">
@@ -111,27 +111,27 @@
         <div>
           <label class="text-xs font-semibold text-[var(--text-muted)] ml-1">Username</label>
           <input
-            type="text" placeholder="pick a username" required
+            id="register-username" type="text" placeholder="pick a username" required
             class="w-full mt-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:glow-pink-sm"
           />
         </div>
         <div>
           <label class="text-xs font-semibold text-[var(--text-muted)] ml-1">Password</label>
           <input
-            type="password" placeholder="at least 4 characters" required
+            id="register-password" type="password" placeholder="at least 4 characters" required
             class="w-full mt-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:glow-pink-sm"
           />
         </div>
         <div>
           <label class="text-xs font-semibold text-[var(--text-muted)] ml-1">Confirm password</label>
           <input
-            type="password" placeholder="type it again" required
+            id="register-confirm" type="password" placeholder="type it again" required
             class="w-full mt-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:glow-pink-sm"
           />
         </div>
         <button
-          type="submit"
-          class="w-full rounded-full py-3 font-chirp font-semibold text-white bg-[var(--primary)] hover:glow-pink transition-all"
+          id="register-submit" type="submit"
+          class="w-full rounded-full py-3 font-chirp font-semibold text-white bg-[var(--primary)] hover:glow-pink transition-all disabled:opacity-60"
         >Create account</button>
       </form>
 
@@ -140,6 +140,7 @@
   </div>
 
   <script src="assets/theme.js"></script>
+  <script src="assets/socket.js"></script>
   <script>
     function showTab(tab) {
       const indicator = document.getElementById("tab-indicator");
@@ -167,18 +168,99 @@
       }
       loginForm.classList.add("auth-panel-enter");
       registerForm.classList.add("auth-panel-enter");
+      hideAuthError();
     }
+
+    let profilePicDataUrl = null;
 
     function previewProfilePic(event) {
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
+        profilePicDataUrl = e.target.result;
         const preview = document.getElementById("pfp-preview");
         preview.innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover" />`;
       };
       reader.readAsDataURL(file);
     }
+
+    function showAuthError(message) {
+      const el = document.getElementById("auth-error");
+      el.textContent = message;
+      el.classList.remove("hidden");
+    }
+
+    function hideAuthError() {
+      document.getElementById("auth-error").classList.add("hidden");
+    }
+
+    function setSubmitting(button, isSubmitting, idleLabel) {
+      button.disabled = isSubmitting;
+      button.textContent = isSubmitting ? "Connecting..." : idleLabel;
+    }
+
+    // Runs the given (type, payload, credentials-to-remember) auth attempt
+    // over a fresh WebSocket connection, since each connection maps to one
+    // TCP connection to server.py — there's no persistent connection to
+    // reuse yet at this point in the page's life.
+    function attemptAuth(type, payload, button, idleLabel) {
+      hideAuthError();
+      setSubmitting(button, true, idleLabel);
+
+      const { send } = connectChirp({
+        onOpen: () => send({ type, ...payload }),
+        onMessage: (msg) => {
+          if (msg.type === "auth_success") {
+            // Demo-scope shortcut: we remember the plaintext password so
+            // index.html can silently re-login on its own fresh socket
+            // connection (see app.js). There's no session-token protocol
+            // yet — a real deployment would want one instead of this.
+            sessionStorage.setItem(
+              "chirp-session",
+              JSON.stringify({ username: msg.username, password: payload.password })
+            );
+            window.location.href = "index.html";
+          } else if (msg.type === "error") {
+            setSubmitting(button, false, idleLabel);
+            showAuthError(msg.content || "Something went wrong.");
+          }
+        },
+        onError: () => {
+          setSubmitting(button, false, idleLabel);
+          showAuthError("Couldn't reach the server. Is it running?");
+        },
+        onClose: () => {
+          setSubmitting(button, false, idleLabel);
+        },
+      });
+    }
+
+    document.getElementById("login-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const username = document.getElementById("login-username").value.trim();
+      const password = document.getElementById("login-password").value;
+      attemptAuth("login", { username, password }, document.getElementById("login-submit"), "Log in");
+    });
+
+    document.getElementById("register-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const username = document.getElementById("register-username").value.trim();
+      const password = document.getElementById("register-password").value;
+      const confirm = document.getElementById("register-confirm").value;
+
+      if (password !== confirm) {
+        showAuthError("Passwords don't match.");
+        return;
+      }
+
+      attemptAuth(
+        "register",
+        { username, password, profile_pic: profilePicDataUrl },
+        document.getElementById("register-submit"),
+        "Create account"
+      );
+    });
 
     showTab("login");
   </script>
