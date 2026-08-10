@@ -1,23 +1,5 @@
 """
 Chirp — WebSocket <-> TCP bridge.
-
-Browsers have no API for raw TCP sockets, but server.py speaks raw
-TCP. This bridge is the only thing that changes as a result: it
-opens a WebSocket on WS_PORT, and for every browser that connects,
-opens its own plain TCP connection to server.py on TCP_PORT, then
-relays bytes verbatim in both directions.
-
-server.py is completely unaware this exists — from the TCP server's
-point of view, the bridge IS just another TCP client (indistinguishable
-from dev_client.py). No protocol translation happens here: the same
-newline-delimited JSON messages flow through unchanged in both
-directions, so app.js frames/parses them exactly like dev_client.py
-already does over raw sockets.
-
-Run this alongside server.py (two separate processes):
-    python3 server.py        # terminal 1
-    python3 ws_bridge.py      # terminal 2
-Then point the frontend at ws://127.0.0.1:8765
 """
 
 import asyncio
@@ -58,6 +40,7 @@ async def relay(websocket) -> None:
             pass
         finally:
             writer.close()
+            await writer.wait_closed()
 
     async def tcp_to_ws():
         """TCP server -> bridge -> browser."""

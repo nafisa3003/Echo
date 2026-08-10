@@ -23,10 +23,13 @@ from connection import (
     broadcast_online_users,
     get_conn_by_username,
     get_online_usernames,
+    kick_connection,
     log,
 )
+
 HOST = "127.0.0.1"
 PORT = 5050
+
 
 def read_json_lines(buffer: str):
     """Splits a raw recv() buffer into complete JSON messages + leftover partial packet."""
@@ -43,16 +46,28 @@ def read_json_lines(buffer: str):
     return messages, remainder
 
 
-#Message-type handlers
+# Chat handlers (require an authenticated connection)
 
 def _require_auth(conn) -> str | None:
+    """Returns the connection's username, or sends an error and returns None
+    if the client hasn't completed login/register yet."""
     with clients_lock:
         username = clients.get(conn, {}).get("username")
     if not username:
         send_json(conn, {"type": "error", "content": "you must log in before doing that"})
     return username
 
+
 def handle_message(conn, addr, msg: dict) -> None:
+    """Step 6: private 1-to-1 messaging.
+
+    Every message is persisted regardless of whether the receiver is
+    currently online (so chat history is complete when they next log
+    in), and is forwarded live only if they have an open connection.
+    The sender also gets the payload echoed back with the
+    server-assigned timestamp, so their UI has one source of truth
+    for message ordering instead of trusting client clocks.
+    """
     sender = _require_auth(conn)
     if not sender:
         return
@@ -61,16 +76,16 @@ def handle_message(conn, addr, msg: dict) -> None:
     content = msg.get("content", "")
 
     if not receiver:
-        send_json(conn, {"type": "error", "action": "message", "content": "receiver is required"})
+        send_json(conn, {"type": "error", "content": "receiver is required"})
         return
     if not content:
-        send_json(conn, {"type": "error", "action": "message", "content": "message content cannot be empty"})
+        send_json(conn, {"type": "error", "content": "content is required"})
         return
     if receiver == sender:
-        send_json(conn, {"type": "error", "action": "message", "content": "you cannot send a message to yourself"})
+        send_json(conn, {"type": "error", "content": "cannot message yourself"})
         return
     if not database.user_exists(receiver):
-        send_json(conn, {"type": "error", "action": "message", "content": f"user '{receiver}' does not exist"})
+        send_json(conn, {"type": "error", "content": f"user '{receiver}' does not exist"})
         return
 
     timestamp = datetime.now(timezone.utc).isoformat()
@@ -92,8 +107,10 @@ def handle_message(conn, addr, msg: dict) -> None:
         log(f"[OFFLINE] {receiver} is offline — message saved for later delivery")
 
     send_json(conn, payload)  # echo to sender with server timestamp
-    
+
+
 def handle_typing(conn, addr, msg: dict) -> None:
+    """Directed typing indicator — only the named receiver sees it."""
     sender = _require_auth(conn)
     if not sender:
         return
@@ -106,12 +123,14 @@ def handle_typing(conn, addr, msg: dict) -> None:
     if receiver_conn:
         send_json(receiver_conn, {"type": "typing", "sender": sender})
 
+
 def handle_online_users(conn, addr, msg: dict) -> None:
     """On-demand snapshot of who's online (also pushed automatically on join/leave)."""
     sender = _require_auth(conn)
     if not sender:
         return
     send_json(conn, {"type": "online_users", "users": get_online_usernames()})
+
 
 def handle_list_users(conn, addr, msg: dict) -> None:
     """Every registered user (not just currently-online ones), each tagged
@@ -145,20 +164,96 @@ def handle_history(conn, addr, msg: dict) -> None:
     send_json(conn, {"type": "history", "with": other, "messages": history})
 
 
-MESSAGE_HANDLERS = {
-    #auth
-    "register": handle_register,
-    "login": handle_login, 
+def _require_admin(conn) -> str | None:
+    """Like _require_auth, but also requires role == 'admin'.
+    Returns the admin's username, or sends an error and returns None."""
+    with clients_lock:
+        info = clients.get(conn, {})
+        username = info.get("username")
+        role = info.get("role")
+    if not username:
+        send_json(conn, {"type": "error", "content": "you must log in before doing that"})
+        return None
+    if role != "admin":
+        send_json(conn, {"type": "error", "content": "admin only"})
+        return None
+    return username
 
-    #chat
+
+def handle_admin_action(conn, addr, msg: dict) -> None:
+    """Step 10: admin kick/ban.
+
+    kick — disconnect the target if they're currently online. Doesn't
+    touch their ability to log back in.
+    ban  — sets is_banned in the DB (blocks future logins, per
+    auth_handler.handle_login) AND disconnects them immediately if
+    they're currently online, so a ban takes effect right away instead
+    of waiting for their next reconnect attempt to be rejected.
+    unban — reverses a ban. Not in the original spec, but trivial
+    given set_user_banned already takes a bool, and useful for testing.
+    """
+    admin_username = _require_admin(conn)
+    if not admin_username:
+        return
+
+    action = (msg.get("action") or "").strip()
+    target = (msg.get("target") or "").strip()
+
+    if not target:
+        send_json(conn, {"type": "error", "content": "target is required"})
+        return
+    if target == admin_username:
+        send_json(conn, {"type": "error", "content": "you can't target yourself"})
+        return
+    if not database.user_exists(target):
+        send_json(conn, {"type": "error", "content": f"user '{target}' does not exist"})
+        return
+
+    if action == "kick":
+        target_conn = get_conn_by_username(target)
+        if target_conn:
+            kick_connection(target_conn, f"You were disconnected by admin {admin_username}.")
+            log(f"[ADMIN] {admin_username} kicked {target}")
+            send_json(conn, {"type": "admin_result", "action": "kick", "target": target, "success": True})
+        else:
+            send_json(conn, {
+                "type": "admin_result", "action": "kick", "target": target,
+                "success": False, "content": f"{target} is not online",
+            })
+
+    elif action == "ban":
+        database.set_user_banned(target, True)
+        log(f"[ADMIN] {admin_username} banned {target}")
+        target_conn = get_conn_by_username(target)
+        if target_conn:
+            kick_connection(target_conn, f"You have been banned by admin {admin_username}.")
+        send_json(conn, {"type": "admin_result", "action": "ban", "target": target, "success": True})
+
+    elif action == "unban":
+        database.set_user_banned(target, False)
+        log(f"[ADMIN] {admin_username} unbanned {target}")
+        send_json(conn, {"type": "admin_result", "action": "unban", "target": target, "success": True})
+
+    else:
+        send_json(conn, {"type": "error", "content": f"unknown admin action: {action!r}"})
+
+
+MESSAGE_HANDLERS = {
+    # auth
+    "register": handle_register,
+    "login": handle_login,
+    # chat
     "message": handle_message,
     "typing": handle_typing,
     "online_users": handle_online_users,
     "list_users": handle_list_users,
     "history": handle_history,
+    # admin
+    "admin_action": handle_admin_action,
 }
 
-#Per-client thread
+
+# Per-client thread
 
 def handle_client(conn, addr) -> None:
     with clients_lock:
@@ -179,7 +274,10 @@ def handle_client(conn, addr) -> None:
                 else:
                     log(f"[WARN] Unknown message type: {msg.get('type')!r}")
                     send_json(conn, {"type": "error", "content": f"unknown message type: {msg.get('type')!r}"})
-    except (ConnectionResetError, ConnectionAbortedError):
+    except (ConnectionResetError, ConnectionAbortedError, OSError):
+        # OSError covers a socket that was shut down from another thread
+        # (admin kick/ban) — recv() on it raises rather than cleanly
+        # returning b"", so it needs to be caught here too.
         pass
     finally:
         disconnect_client(conn, addr)
@@ -195,13 +293,13 @@ def disconnect_client(conn, addr) -> None:
         broadcast({"type": "system", "content": f"{username} left the chat"})
         broadcast_online_users()
     else:
-        log(f"[DISCONNECT] {addr[0]}:{addr[1]} (never sent hello)")
+        log(f"[DISCONNECT] {addr[0]}:{addr[1]} (never authenticated)")
 
 
-#Server loop
+# Server loop
 
 def start_server() -> None:
-    database.init_db() # Initialize the database before starting the server
+    database.init_db()
     log("[DB] Schema ready")
 
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
