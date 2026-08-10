@@ -1,7 +1,13 @@
+.vscode/
+.idea/
+
 __pycache__/
 *.pyc
+
 .venv/
 venv/
+
+.env
 database/chat.db
 .DS_Store
 *.log
