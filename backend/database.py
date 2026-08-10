@@ -46,7 +46,7 @@ def init_db() -> None:
 
 #Users
 
-def create_user(username, password_hash, profile_pic=None, role="user") -> bool:
+def create_user(username: str, password_hash: str, profile_pic: str | None = None, role: str = "user") -> bool:
     """Returns False if username is already taken."""
     conn = get_connection()
     try:
@@ -75,7 +75,8 @@ def user_exists(username: str) -> bool:
 def set_user_banned(username: str, is_banned: bool) -> bool:
     conn = get_connection()
     with _db_lock:
-        cur = conn.execute("UPDATE users SET is_banned = ? WHERE username = ?", (1 if is_banned else 0, username))
+        cur = conn.execute("UPDATE users SET is_banned = ? WHERE username = ?", 
+                           (1 if is_banned else 0, username))
         conn.commit()
     return cur.rowcount > 0
 
@@ -87,7 +88,7 @@ def is_user_banned(username: str) -> bool:
 
 #Messages
 
-def save_message(sender, receiver, content, timestamp) -> int:
+def save_message(sender: str, receiver: str, content: str, timestamp: str) -> int:
     conn = get_connection()
     with _db_lock:
         cur = conn.execute(

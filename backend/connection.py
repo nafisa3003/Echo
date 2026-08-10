@@ -2,7 +2,8 @@ import threading
 import json
 
 # Active connections
-clients = {}  # conn -> {"username": ..., "role": ..., "addr": ...}
+# clients = { conn: {"username": str | None, "role": str | None, "addr": (ip, port)}
+clients = {}  
 # Thread safety
 clients_lock = threading.Lock()
 

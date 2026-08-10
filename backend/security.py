@@ -1,3 +1,7 @@
+"""
+Password hashing, salted SHA-256 stored as "salt$digest"
+"""
+
 import hashlib
 import os
 

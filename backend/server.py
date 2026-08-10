@@ -1,6 +1,11 @@
 """
-Echo — TCP socket chat server.
-multi-client, thread-per-client TCP server speaking a newline-delimited JSON protocol.
+Chirp — TCP socket chat server.
+
+Thin transport layer: socket setup, accept loop, framing
+(read_json_lines), and dispatch. Auth logic lives in
+handlers/auth_handler.py. Chat logic (private 1-to-1 routing,
+persistence, presence) lives right here for now since it's still
+small — split it into handlers/chat_handler.py later if it grows.
 """
 
 import json
@@ -169,14 +174,14 @@ def start_server() -> None:
     server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server_socket.bind((HOST, PORT))
     server_socket.listen()
-    log(f"[STARTED] Echo server listening on {HOST}:{PORT}")
+    log(f"[STARTED] Chirp server listening on {HOST}:{PORT}")
     try:
         while True:
             conn, addr = server_socket.accept()
             threading.Thread(target=handle_client, args=(conn, addr), daemon=True).start()
             log(f"[THREADS] {threading.active_count() - 1} client thread(s) active")
     except KeyboardInterrupt:
-        log("\n[STOPPED] Shutting down Echo server")
+        log("\n[STOPPED] Shutting down Chirp server")
     finally:
         server_socket.close()
 
