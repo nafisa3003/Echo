@@ -112,7 +112,39 @@ def handle_online_users(conn, addr, msg: dict) -> None:
     if not sender:
         return
     send_json(conn, {"type": "online_users", "users": get_online_usernames()})
-    
+
+def handle_list_users(conn, addr, msg: dict) -> None:
+    """Every registered user (not just currently-online ones), each tagged
+    with live online status. Lets the sidebar show offline contacts too,
+    instead of only whoever happens to be connected right now."""
+    sender = _require_auth(conn)
+    if not sender:
+        return
+    online_set = set(get_online_usernames())
+    users = [
+        {"username": u, "online": u in online_set}
+        for u in database.get_all_usernames(exclude_username=sender)
+    ]
+    send_json(conn, {"type": "contacts", "users": users})
+
+
+def handle_history(conn, addr, msg: dict) -> None:
+    """Past messages between the caller and `with` (both directions,
+    oldest first) — lets the frontend restore a conversation after a
+    page reload instead of only showing messages received live."""
+    sender = _require_auth(conn)
+    if not sender:
+        return
+
+    other = (msg.get("with") or "").strip()
+    if not other:
+        send_json(conn, {"type": "error", "content": "'with' is required"})
+        return
+
+    history = database.get_chat_history(sender, other)
+    send_json(conn, {"type": "history", "with": other, "messages": history})
+
+
 MESSAGE_HANDLERS = {
     #auth
     "register": handle_register,
@@ -122,6 +154,8 @@ MESSAGE_HANDLERS = {
     "message": handle_message,
     "typing": handle_typing,
     "online_users": handle_online_users,
+    "list_users": handle_list_users,
+    "history": handle_history,
 }
 
 #Per-client thread

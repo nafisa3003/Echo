@@ -71,6 +71,21 @@ def get_user_by_username(username: str) -> dict | None:
 def user_exists(username: str) -> bool:
     return get_user_by_username(username) is not None
 
+def get_all_usernames(exclude_username: str | None = None) -> list[str]:
+    """All registered usernames, alphabetical, optionally excluding one
+    (used to build a contact list without listing yourself)."""
+    conn = get_connection()
+    with _db_lock:
+        if exclude_username:
+            rows = conn.execute(
+                "SELECT username FROM users WHERE username != ? ORDER BY username COLLATE NOCASE",
+                (exclude_username,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT username FROM users ORDER BY username COLLATE NOCASE"
+            ).fetchall()
+    return [row["username"] for row in rows]
 
 def set_user_banned(username: str, is_banned: bool) -> bool:
     conn = get_connection()

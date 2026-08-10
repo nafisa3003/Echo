@@ -13,6 +13,7 @@ Built as a 3-tier system:
 🚧 Work in progress — built step-by-step. See commit history for the build log.
 
 ## Project structure
+```
 chirp-chat/
 ├── backend/
 │   ├── server.py        # TCP socket server entrypoint (transport + dispatch)
@@ -36,6 +37,7 @@ chirp-chat/
 ├── database/
 │   └── chat.db          # SQLite file (gitignored, generated at runtime)
 └── README.md
+```
 
 ## Running
 
