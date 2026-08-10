@@ -13,28 +13,31 @@ Built as a 3-tier system:
 🚧 Work in progress — built step-by-step. See commit history for the build log.
 
 ## Project structure
-chirp-chat/
+chirp/
 ├── backend/
-│   ├── server.py        # TCP socket server entrypoint (transport + dispatch)
-│   ├── connection.py    # Shared client registry, send/broadcast, presence helpers
-│   ├── database.py      # SQLite schema + data access
-│   ├── security.py      # Password hashing
-│   ├── ws_bridge.py     # WebSocket <-> TCP relay, so the browser can reach server.py
-│   ├── dev_client.py    # Terminal test client (not part of the shipped app)
-│   ├── requirements.txt # Only needed for ws_bridge.py — the server itself is stdlib-only
-│   └── handlers/
-│       └── auth_handler.py # register / login
+│ ├── server.py # TCP socket server entrypoint (transport + dispatch)
+│ ├── connection.py # Shared client registry, send/broadcast, presence helpers
+│ ├── database.py # SQLite schema + data access
+│ ├── security.py # Password hashing
+│ ├── ws_bridge.py # WebSocket <-> TCP relay (browser ↔ server)
+│ ├── dev_client.py # Terminal test client (not part of the shipped app)
+│ ├── requirements.txt # Only needed for ws_bridge.py (server is stdlib-only)
+│ └── handlers/
+│ └── auth_handler.py # Register / login logic
+│
 ├── frontend/
-│   ├── index.html       # Main chat UI
-│   ├── login.html       # Auth (login/register) UI
-│   ├── app.js           # Chat UI logic & websocket event handlers
-│   └── assets/
-│       ├── logo.svg     # Full Chirp logo SVG asset
-│       ├── logo-compact.svg # Compact logo mark SVG asset
-│       ├── theme.css    # Color tokens (dark/light), glow + bubble utilities
-│       └── theme.js     # Theme toggle logic
+│ ├── index.html # Main chat UI
+│ ├── login.html # Auth UI
+│ ├── app.js # Chat logic + WebSocket handlers
+│ └── assets/
+│ ├── logo.svg
+│ ├── logo-compact.svg
+│ ├── theme.css
+│ └── theme.js
+│
 ├── database/
-│   └── chat.db          # SQLite file (gitignored, generated at runtime)
+│ └── chat.db # SQLite DB (gitignored, auto-generated)
+│
 └── README.md
 
 ## Running
