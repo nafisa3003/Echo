@@ -13,6 +13,9 @@
 
   <div class="h-full flex flex-col">
 
+    <!-- Connection status banner (shown on disconnect/error) -->
+    <div id="connection-banner" class="hidden text-center text-xs py-1.5 bg-[var(--primary)] text-white"></div>
+
     <!-- Navbar -->
     <header class="flex items-center justify-between px-5 py-3 border-b border-[var(--border)] bg-[var(--surface)]">
       <div class="flex items-center gap-2">
@@ -48,10 +51,14 @@
         <div class="flex items-center gap-2 pl-1">
           <div class="avatar">
             <div class="w-9 h-9 rounded-full ring ring-[var(--primary-soft)] ring-offset-2 ring-offset-[var(--surface)]">
-              <img src="https://api.dicebear.com/9.x/thumbs/svg?seed=Nafisa" alt="Your avatar" />
+              <img id="my-avatar" src="https://api.dicebear.com/9.x/thumbs/svg?seed=me" alt="Your avatar" />
             </div>
           </div>
-          <span class="text-sm font-semibold hidden sm:inline">nafisa</span>
+          <span id="my-username" class="text-sm font-semibold hidden sm:inline">...</span>
+          <button
+            id="logout-button"
+            class="ml-1 text-xs text-[var(--text-muted)] hover:text-[var(--primary)] underline underline-offset-2"
+          >log out</button>
         </div>
       </div>
     </header>
@@ -102,84 +109,50 @@
 
         <!-- Messages -->
         <div id="messages" class="flex-1 overflow-y-auto chirp-scroll px-5 py-4 space-y-3">
-          <!-- Populated by app.js — see renderMessages(). Sample bubbles below
-               illustrate the exact structure/classes each message row uses. -->
-
-          <div class="flex justify-start">
-            <div class="max-w-xs sm:max-w-sm">
-              <div class="bubble-received bg-[var(--surface-2)] px-4 py-2.5 text-sm">
-                hey! did you see the new chirp mockups? 👀
-              </div>
-              <p class="text-[10px] text-[var(--text-muted)] mt-1 ml-2">10:02 AM</p>
-            </div>
-          </div>
-
-          <div class="flex justify-end">
-            <div class="max-w-xs sm:max-w-sm">
-              <div class="bubble-sent bg-[var(--primary)] text-white px-4 py-2.5 text-sm">
-                omg yes, the pink glow is so cute 🩷
-              </div>
-              <p class="text-[10px] text-[var(--text-muted)] mt-1 mr-2 text-right">10:03 AM</p>
-            </div>
-          </div>
-
-          <!-- Typing indicator (hidden by default, shown via app.js) -->
-          <div id="typing-indicator" class="hidden flex justify-start">
-            <div class="bubble-received bg-[var(--surface-2)] px-4 py-3 flex gap-1 items-center">
-              <span class="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)] typing-dot"></span>
-              <span class="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)] typing-dot"></span>
-              <span class="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)] typing-dot"></span>
-            </div>
-          </div>
+          <!-- Populated entirely by app.js — see renderMessages(). The typing
+               indicator is generated inline there too (as part of the same
+               innerHTML render), rather than living here as a static node —
+               a static child here gets destroyed the first time
+               renderMessages() runs, since it replaces #messages' entire
+               innerHTML. See app.js for the fix. -->
         </div>
 
         <!-- Input box -->
-    <div class="relative px-5 py-4 border-t border-[var(--border)] bg-[var(--surface)]">
+        <div class="relative px-5 py-4 border-t border-[var(--border)] bg-[var(--surface)]">
 
-    <!-- Emoji picker popup -->
-    <div id="emoji-picker" class="hidden absolute bottom-[72px] left-5 w-80 max-h-72 overflow-y-auto chirp-scroll rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] p-3 glow-pink-sm">
-        
-        <!-- Category Navigation Tabs (Sticky Top) -->
-        <div class="sticky top-0 bg-[var(--surface-2)] pb-2 mb-2 border-b border-[var(--border)] flex justify-between text-base">
-        <button type="button" onclick="scrollToCategory('faces')" class="hover:opacity-80">😀</button>
-        <button type="button" onclick="scrollToCategory('gestures')" class="hover:opacity-80">👋</button>
-        <button type="button" onclick="scrollToCategory('hearts')" class="hover:opacity-80">❤️</button>
-        <button type="button" onclick="scrollToCategory('objects')" class="hover:opacity-80">🍕</button>
-        </div>
+          <!-- Emoji picker popup -->
+          <div id="emoji-picker" class="hidden absolute bottom-[72px] left-5 w-72 max-h-56 overflow-y-auto chirp-scroll rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] p-3 grid grid-cols-8 gap-1 glow-pink-sm">
+            <!-- Populated by app.js — see renderEmojiGrid(). -->
+          </div>
 
-        <!-- Category Sections Container -->
-        <div id="emoji-grid-container" class="space-y-3 text-xs text-[var(--text-muted)]">
-        <!-- Populated dynamically by app.js -->
-        </div>
-    </div>
+          <form id="message-form" class="flex items-center gap-2" onsubmit="return false;">
+            <button
+              type="button"
+              onclick="toggleEmojiPicker()"
+              class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-lg bg-[var(--surface-2)] hover:glow-pink-sm"
+              aria-label="Open emoji picker"
+            >😊</button>
 
-    <form id="message-form" class="flex items-center gap-2" onsubmit="return false;">
-        <button
-        type="button"
-        onclick="toggleEmojiPicker()"
-        class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-lg bg-[var(--surface-2)] hover:glow-pink-sm"
-        aria-label="Open emoji picker"
-        >😊</button>
+            <input
+              id="message-input"
+              type="text"
+              placeholder="Type a message..."
+              class="flex-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
+            />
 
-        <input
-        id="message-input"
-        type="text"
-        placeholder="Type a message..."
-        class="flex-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
-        />
-
-        <button
-        type="submit"
-        class="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-white bg-[var(--primary)] hover:glow-pink transition-all"
-        aria-label="Send message"
-        >➤</button>
-            </form>
+            <button
+              type="submit"
+              class="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-white bg-[var(--primary)] hover:glow-pink transition-all"
+              aria-label="Send message"
+            >➤</button>
+          </form>
         </div>
       </main>
     </div>
   </div>
 
   <script src="assets/theme.js"></script>
+  <script src="assets/socket.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
