@@ -1,0 +1,131 @@
+/*
+  Chirp — shared theme tokens.
+
+  Colors are exposed as CSS custom properties (not baked into Tailwind
+  config) so both login.html and index.html can use the exact same
+  `bg-[var(--surface)]`-style arbitrary-value utilities and stay in
+  sync from one file. Switching theme = swapping `data-theme` on <html>.
+
+  Note: the UI palette below is intentionally single-hue pink (the
+  "pookie aesthetic" brief). The Chirp logo/wordmark use their own
+  three-color gradient (--logo-* below) as a one-off brand treatment —
+  that gradient is NOT pulled into buttons, inputs, or bubbles, so the
+  rest of the UI stays visually consistent.
+*/
+
+@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Nunito:wght@400;600&display=swap');
+
+:root[data-theme="dark"] {
+  --bg: #1A1A1D;
+  --surface: #2A2A2E;
+  --surface-2: #333338;
+  --text: #F2F2F2;
+  --text-muted: #A6A6AC;
+  --primary: #FF6FAE;
+  --primary-soft: #FFB6D5;
+  --online: #34C759;
+  --border: #3A3A40;
+}
+
+:root[data-theme="light"] {
+  --bg: #FFFFFF;
+  --surface: #F7F7FA;
+  --surface-2: #EFEFF4;
+  --text: #1A1A1D;
+  --text-muted: #6B6B72;
+  --primary: #FF6FAE;
+  --primary-soft: #FFB6D5;
+  --online: #34C759;
+  --border: #E6E6EC;
+}
+
+/* Logo-only gradient — see note above. Same in both themes on purpose:
+   the brand mark doesn't repaint with light/dark, only the UI chrome does. */
+:root {
+  --logo-start: #FF2E9A;
+  --logo-mid: #9B3FE0;
+  --logo-end: #2FB8FF;
+}
+
+* {
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+}
+
+body {
+  font-family: 'Nunito', system-ui, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+.font-chirp {
+  font-family: 'Quicksand', sans-serif;
+}
+
+/* Wordmark gradient text — logo-only treatment, see note at top of file. */
+.wordmark-gradient {
+  background: linear-gradient(90deg, var(--logo-start) 0%, var(--logo-mid) 50%, var(--logo-end) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Logo glow — pink+blue, matching the gradient's two ends. Separate
+   from .glow-pink (below), which is the UI's single-pink accent glow. */
+.glow-logo {
+  filter: drop-shadow(0 0 8px rgba(255, 46, 154, 0.4)) drop-shadow(0 0 10px rgba(47, 184, 255, 0.3));
+}
+
+/* Soft pink glow — the UI's signature accent (buttons, cards, focus
+   rings). Used sparingly, not slapped on every element. */
+.glow-pink {
+  box-shadow: 0 0 24px 0 rgba(255, 111, 174, 0.35);
+}
+
+.glow-pink-sm {
+  box-shadow: 0 0 12px 0 rgba(255, 111, 174, 0.28);
+}
+
+.text-glow-pink {
+  text-shadow: 0 0 18px rgba(255, 111, 174, 0.55);
+}
+
+/* Scrollbar — thin + rounded, matches the aesthetic instead of the
+   browser default hairline. */
+.chirp-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.chirp-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--primary-soft);
+  border-radius: 999px;
+}
+.chirp-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Chat bubble tails via border-radius asymmetry instead of an actual
+   SVG tail — keeps bubbles fully rounded per the "pookie" brief while
+   still reading clearly as "mine" vs "theirs". */
+.bubble-sent {
+  border-radius: 22px 22px 6px 22px;
+}
+.bubble-received {
+  border-radius: 22px 22px 22px 6px;
+}
+
+@keyframes typing-bounce {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-4px); }
+}
+.typing-dot {
+  animation: typing-bounce 1.2s ease-in-out infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.typing-dot:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes auth-slide-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.auth-panel-enter {
+  animation: auth-slide-in 0.28s ease;
+}

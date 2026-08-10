@@ -1,0 +1,31 @@
+<svg viewBox="0 0 100 90" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chirp logo">
+  <defs>
+    <linearGradient id="chirpGradient" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="95" y2="65">
+      <stop offset="0%" stop-color="#FF2E9A"/>
+      <stop offset="50%" stop-color="#9B3FE0"/>
+      <stop offset="100%" stop-color="#2FB8FF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Bubble: open circle (gap faces right, toward the sound waves) -->
+  <path
+    d="M 64.6,58.2 A 30,30 0 1 1 64.6,22.8"
+    fill="none" stroke="url(#chirpGradient)" stroke-width="5.5" stroke-linecap="round"
+  />
+
+  <!-- Tail: small, subtle hook at the bubble's lower-left -->
+  <path
+    d="M 17,58 Q 8,64 12,73 Q 14,65 21,62"
+    fill="none" stroke="url(#chirpGradient)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"
+  />
+
+  <!-- Chat lines inside the bubble -->
+  <line x1="18" y1="31" x2="42" y2="31" stroke="url(#chirpGradient)" stroke-width="5" stroke-linecap="round"/>
+  <line x1="18" y1="40" x2="42" y2="40" stroke="url(#chirpGradient)" stroke-width="5" stroke-linecap="round"/>
+  <line x1="18" y1="49" x2="34" y2="49" stroke="url(#chirpGradient)" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Chirp signal: dot + growing arcs, emitted from the bubble's gap -->
+  <circle cx="68" cy="40" r="2.6" fill="url(#chirpGradient)"/>
+  <path d="M 79.4,29.7 A 10,10 0 0 1 79.4,50.3" fill="none" stroke="url(#chirpGradient)" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M 87.9,20.7 A 19.5,19.5 0 0 1 87.9,59.3" fill="none" stroke="url(#chirpGradient)" stroke-width="4.2" stroke-linecap="round"/>
+</svg>

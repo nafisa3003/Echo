@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chirp — Log in or sign up</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
+  <link rel="stylesheet" href="assets/theme.css" />
+</head>
+<body class="min-h-screen flex items-center justify-center px-4">
+
+  <!-- Theme toggle -->
+  <button
+    data-theme-toggle
+    class="fixed top-5 right-5 w-11 h-11 rounded-full flex items-center justify-center text-lg bg-[var(--surface)] border border-[var(--border)] hover:glow-pink-sm"
+    aria-label="Toggle light and dark theme"
+  >
+    <span data-theme-icon>🌙</span>
+  </button>
+
+  <div class="w-full max-w-sm">
+
+    <!-- Logo -->
+    <div class="flex flex-col items-center mb-8">
+      <div class="flex items-center gap-2">
+        <div class="w-11 h-11 glow-logo">
+          <svg viewBox="0 0 100 90" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chirp logo">
+            <defs>
+              <linearGradient id="chirpGradientLogin" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="95" y2="65">
+                <stop offset="0%" stop-color="#FF2E9A"/>
+                <stop offset="50%" stop-color="#9B3FE0"/>
+                <stop offset="100%" stop-color="#2FB8FF"/>
+              </linearGradient>
+            </defs>
+            <path d="M 64.6,58.2 A 30,30 0 1 1 64.6,22.8" fill="none" stroke="url(#chirpGradientLogin)" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M 17,58 Q 8,64 12,73 Q 14,65 21,62" fill="none" stroke="url(#chirpGradientLogin)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <line x1="18" y1="31" x2="42" y2="31" stroke="url(#chirpGradientLogin)" stroke-width="5" stroke-linecap="round"/>
+            <line x1="18" y1="40" x2="42" y2="40" stroke="url(#chirpGradientLogin)" stroke-width="5" stroke-linecap="round"/>
+            <line x1="18" y1="49" x2="34" y2="49" stroke="url(#chirpGradientLogin)" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="68" cy="40" r="2.6" fill="url(#chirpGradientLogin)"/>
+            <path d="M 79.4,29.7 A 10,10 0 0 1 79.4,50.3" fill="none" stroke="url(#chirpGradientLogin)" stroke-width="4.2" stroke-linecap="round"/>
+            <path d="M 87.9,20.7 A 19.5,19.5 0 0 1 87.9,59.3" fill="none" stroke="url(#chirpGradientLogin)" stroke-width="4.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h1 class="font-chirp text-4xl font-800 wordmark-gradient" style="font-weight:800;">
+          Chirp
+        </h1>
+      </div>
+      <p class="text-sm text-[var(--text-muted)] mt-1">where messages move in real-time</p>
+    </div>
+
+    <!-- Card -->
+    <div class="rounded-[2rem] bg-[var(--surface)] border border-[var(--border)] p-7 glow-pink-sm">
+
+      <!-- Login | Register pill toggle -->
+      <div class="relative grid grid-cols-2 rounded-full bg-[var(--surface-2)] p-1 mb-7">
+        <span
+          id="tab-indicator"
+          class="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--primary)] transition-transform duration-300 ease-out"
+        ></span>
+        <button
+          id="tab-login"
+          class="relative z-10 py-2 rounded-full text-sm font-semibold font-chirp transition-colors"
+          onclick="showTab('login')"
+        >Login</button>
+        <button
+          id="tab-register"
+          class="relative z-10 py-2 rounded-full text-sm font-semibold font-chirp transition-colors text-[var(--text-muted)]"
+          onclick="showTab('register')"
+        >Register</button>
+      </div>
+
+      <!-- Login form -->
+      <form id="login-form" class="auth-panel-enter space-y-4" onsubmit="return false;">
+        <div>
+          <label class="text-xs font-semibold text-[var(--text-muted)] ml-1">Username</label>
+          <input
+            type="text" placeholder="your username" required
+            class="w-full mt-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:glow-pink-sm"
+          />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-[var(--text-muted)] ml-1">Password</label>
+          <input
+            type="password" placeholder="••••••••" required
+            class="w-full mt-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:glow-pink-sm"
+          />
+        </div>
+        <button
+          type="submit"
+          class="w-full rounded-full py-3 font-chirp font-semibold text-white bg-[var(--primary)] hover:glow-pink transition-all"
+        >Log in</button>
+      </form>
+
+      <!-- Register form (hidden by default) -->
+      <form id="register-form" class="hidden space-y-4" onsubmit="return false;">
+
+        <!-- Optional profile picture -->
+        <div class="flex flex-col items-center gap-2 mb-1">
+          <label for="pfp-input" class="cursor-pointer">
+            <div id="pfp-preview" class="w-20 h-20 rounded-full bg-[var(--surface-2)] border-2 border-dashed border-[var(--border)] flex items-center justify-center text-2xl text-[var(--text-muted)] overflow-hidden hover:border-[var(--primary)]">
+              📷
+            </div>
+          </label>
+          <input id="pfp-input" type="file" accept="image/*" class="hidden" onchange="previewProfilePic(event)" />
+          <span class="text-xs text-[var(--text-muted)]">Profile picture (optional)</span>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-[var(--text-muted)] ml-1">Username</label>
+          <input
+            type="text" placeholder="pick a username" required
+            class="w-full mt-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:glow-pink-sm"
+          />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-[var(--text-muted)] ml-1">Password</label>
+          <input
+            type="password" placeholder="at least 4 characters" required
+            class="w-full mt-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:glow-pink-sm"
+          />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-[var(--text-muted)] ml-1">Confirm password</label>
+          <input
+            type="password" placeholder="type it again" required
+            class="w-full mt-1 rounded-full px-5 py-3 bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] focus:glow-pink-sm"
+          />
+        </div>
+        <button
+          type="submit"
+          class="w-full rounded-full py-3 font-chirp font-semibold text-white bg-[var(--primary)] hover:glow-pink transition-all"
+        >Create account</button>
+      </form>
+
+      <p id="auth-error" class="hidden mt-4 text-sm text-center text-[var(--primary)]"></p>
+    </div>
+  </div>
+
+  <script src="assets/theme.js"></script>
+  <script>
+    function showTab(tab) {
+      const indicator = document.getElementById("tab-indicator");
+      const loginTab = document.getElementById("tab-login");
+      const registerTab = document.getElementById("tab-register");
+      const loginForm = document.getElementById("login-form");
+      const registerForm = document.getElementById("register-form");
+
+      if (tab === "login") {
+        indicator.style.transform = "translateX(0%)";
+        loginTab.classList.remove("text-[var(--text-muted)]");
+        loginTab.classList.add("text-white");
+        registerTab.classList.add("text-[var(--text-muted)]");
+        registerTab.classList.remove("text-white");
+        loginForm.classList.remove("hidden");
+        registerForm.classList.add("hidden");
+      } else {
+        indicator.style.transform = "translateX(100%)";
+        registerTab.classList.remove("text-[var(--text-muted)]");
+        registerTab.classList.add("text-white");
+        loginTab.classList.add("text-[var(--text-muted)]");
+        loginTab.classList.remove("text-white");
+        registerForm.classList.remove("hidden");
+        loginForm.classList.add("hidden");
+      }
+      loginForm.classList.add("auth-panel-enter");
+      registerForm.classList.add("auth-panel-enter");
+    }
+
+    function previewProfilePic(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const preview = document.getElementById("pfp-preview");
+        preview.innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover" />`;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    showTab("login");
+  </script>
+</body>
+</html>
