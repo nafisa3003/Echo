@@ -1,0 +1,5 @@
+# Only the WebSocket<->TCP bridge (ws_bridge.py) needs this.
+# server.py, database.py, security.py, connection.py, handlers/ are
+# all pure stdlib — this file is intentionally NOT required to run
+# the actual chat server, only to let a browser reach it.
+websockets>=12.0
